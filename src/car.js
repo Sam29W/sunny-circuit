@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { config } from './config.js'
+import { CollisionSystem } from './collision.js'
 
 export class Car {
   constructor(color = 0xff3333, name = 'Player') {
@@ -16,7 +17,14 @@ export class Car {
     this.mesh = null
     this.wheels = []
 
+    this._steer = 0
+    this.collisionSystem = null
+
     this.createMesh()
+  }
+
+  setCollisionSystem(collisionSystem) {
+    this.collisionSystem = collisionSystem
   }
 
   createMesh() {
@@ -86,6 +94,7 @@ export class Car {
     const steerMax = config.steeringMax
     const steerSpeed = config.steeringSpeed
     const grip = config.grip
+    const grassGrip = config.grassGrip
 
     // Throttle / brake
     let targetSpeed = this.speed
@@ -127,6 +136,10 @@ export class Car {
     const driftAmount = Math.abs(this._steer) * Math.abs(this.speed) / maxSpeed
     const effectiveGrip = grip - driftAmount * config.driftFactor
 
+    // Determine if on grass
+    const onGrass = this.collisionSystem ? !this.collisionSystem.isOnTrack(this.position) : false
+    const effectiveGripFinal = onGrass ? grassGrip : effectiveGrip
+
     // Move forward
     const moveDir = new THREE.Vector3(-Math.sin(this.angle), 0, -Math.cos(this.angle))
     const moveAmount = this.speed * delta
@@ -134,7 +147,7 @@ export class Car {
     // Apply lateral grip (drift reduces sideways traction)
     const lateral = new THREE.Vector3(-Math.cos(this.angle), 0, Math.sin(this.angle))
     const lateralSpeed = this.velocity.dot(lateral)
-    this.velocity.addScaledVector(lateral, -lateralSpeed * (1 - effectiveGrip) * delta * 8)
+    this.velocity.addScaledVector(lateral, -lateralSpeed * (1 - effectiveGripFinal) * delta * 8)
 
     this.velocity.addScaledVector(moveDir, moveAmount)
 
@@ -146,6 +159,21 @@ export class Car {
 
     this.position.addScaledVector(this.velocity, delta)
     this.position.y = 0.5 // keep on ground
+
+    // Barrier collision - push back if outside track
+    if (this.collisionSystem) {
+      const barrier = this.collisionSystem.checkBarrierCollision(this.position)
+      if (barrier.hit) {
+        // Push back onto track
+        const pushDir = new THREE.Vector3(barrier.side > 0 ? 1 : -1, 0, 0)
+        this.position.addScaledVector(pushDir, -barrier.pushDist)
+        // Reflect velocity: bounce off barrier
+        const bounce = new THREE.Vector3(-Math.sin(this.angle), 0, -Math.cos(this.angle))
+        const bounceSpeed = this.velocity.dot(bounce)
+        this.velocity.addScaledVector(bounce, -bounceSpeed * 0.5)
+        this.speed = Math.abs(this.speed) * 0.4 // lose most speed on barrier hit
+      }
+    }
 
     // Update mesh
     this.mesh.position.copy(this.position)

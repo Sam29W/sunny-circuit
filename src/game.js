@@ -3,12 +3,14 @@ import { config } from './config.js'
 import { initScene, render, scene, camera, renderer } from './scene.js'
 import { initInput, getInput } from './input.js'
 import { Car } from './car.js'
+import { CollisionSystem } from './collision.js'
 import { buildTrack } from './track.js'
 
 export class Game {
   constructor() {
     this.car = null
     this.trackInfo = null
+    this.collisionSystem = null
     this.lastTime = 0
     this.running = false
   }
@@ -19,6 +21,14 @@ export class Game {
 
     // Create track
     this.trackInfo = buildTrack()
+
+    // Create collision system
+    this.collisionSystem = new CollisionSystem(
+      this.trackInfo.centerline,
+      this.trackInfo.trackWidth,
+      this.trackInfo.radius,
+      this.trackInfo.straightLength
+    )
 
     // Create player car at start of track
     const start = this.trackInfo.centerline[0]
@@ -35,6 +45,7 @@ export class Game {
     this.car.angle = angle
     this.car.mesh.position.copy(startPos)
     this.car.mesh.rotation.y = angle
+    this.car.setCollisionSystem(this.collisionSystem)
 
     // Position chase camera behind car
     this.updateCamera(0)
