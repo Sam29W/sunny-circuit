@@ -1,4 +1,5 @@
 import { Game } from './game.js'
+import { config } from './config.js'
 
 const game = new Game()
 window.game = game
@@ -92,8 +93,6 @@ function updateHUD() {
     bestLapDisplay.textContent = bestLap[bestLap.length - 1].toFixed(2) + 's'
   }
 }
-
-import { config } from './config.js'
 
 // Sound system using Web Audio API
 class SoundSystem {
