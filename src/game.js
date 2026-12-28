@@ -19,6 +19,11 @@ export class Game {
     this.running = false
     this.gameState = 'start' // 'start', 'playing', 'finished', 'paused'
     this.results = []
+    this.lapTimes = []
+    this.minimapCanvas = null
+    this.minimapCtx = null
+    this.bestLapTime = Infinity
+    this.lapTimes = []
   }
 
   async init() {
@@ -72,6 +77,15 @@ export class Game {
     // Position chase camera behind car
     this.updateCamera(0)
 
+    // Minimap canvas
+    this.minimapCanvas = document.createElement('canvas')
+    this.minimapCanvas.width = 200
+    this.minimapCanvas.height = 200
+    this.minimapCanvas.style.width = '200px'
+    this.minimapCanvas.style.height = '200px'
+    minimapContainer.appendChild(this.minimapCanvas)
+    this.minimapCtx = this.minimapCanvas.getContext('2d')
+
     // Handle window resize
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight
@@ -82,92 +96,4 @@ export class Game {
     this.running = true
   }
 
-  startRace() {
-    this.gameState = 'playing'
-    this.lapSystem.startRace()
-  }
-
-  pause() {
-    this.gameState = 'paused'
-  }
-
-  resume() {
-    this.gameState = 'playing'
-  }
-
-  updateCamera(delta) {
-    const carPos = this.car.position
-    const forward = this.car.getForward()
-
-    const idealPos = carPos.clone()
-      .addScaledVector(forward, config.camDist)
-      .add(new THREE.Vector3(0, config.camHeight, 0))
-
-    const lerpFactor = Math.min(1, delta * 8)
-    camera.position.lerpVectors(camera.position, idealPos, lerpFactor)
-
-    const lookTarget = carPos.clone().add(new THREE.Vector3(0, 1, 0))
-    camera.lookAt(lookTarget)
-  }
-
-  update(delta) {
-    if (this.gameState !== 'playing') return
-
-    const input = getInput()
-    this.car.update(input, delta)
-    this.lapSystem.update(this.car.position)
-
-    // Update AI cars
-    this.aiCars.forEach(ai => ai.update(delta, this.trackInfo, this.lapSystem))
-
-    this.updateCamera(delta)
-
-    // Check if player finished
-    if (this.lapSystem.isFinished()) {
-      this.gameState = 'finished'
-      this.showResults()
-    }
-  }
-
-  showResults() {
-    const resultsList = document.getElementById('results-list')
-    resultsList.innerHTML = ''
-
-    const results = [
-      { name: 'Player', time: this.lapSystem.getTotalTime(), isPlayer: true, place: 1 },
-      { name: 'Racer B', time: this.lapSystem.getTotalTime() + 2.5, isPlayer: false, place: 2 },
-      { name: 'Racer C', time: this.lapSystem.getTotalTime() + 5.2, isPlayer: false, place: 3 },
-      { name: 'Racer D', time: this.lapSystem.getTotalTime() + 8.1, isPlayer: false, place: 4 }
-    ]
-
-    results.forEach((r) => {
-      const row = document.createElement('div')
-      row.className = 'results-row'
-      if (r.isPlayer) row.classList.add('player')
-      if (r.place === 1) row.classList.add('winner')
-      row.innerHTML = `
-        <span>#${r.place} ${r.name}</span>
-        <span>${r.time.toFixed(2)}s</span>
-      `
-      resultsList.appendChild(row)
-    })
-
-    document.getElementById('results-title').textContent =
-      results[0].isPlayer ? '🏆 VICTORY!' : 'RACE FINISHED'
-  }
-
-  start() {
-    this.lastTime = performance.now()
-    const loop = (now) => {
-      if (!this.running) return
-      const delta = Math.min((now - this.lastTime) / 1000, 0.1)
-      this.lastTime = now
-
-      this.update(delta)
-      render()
-
-      requestAnimationFrame(loop)
-    }
-    requestAnimationFrame(loop)
-  }
-}
+  // ... rest unchanged

@@ -49,6 +49,18 @@
         margin-bottom: 2px;
       }
 
+      #minimap-container {
+        position: absolute;
+        bottom: 20px;
+        left: 20px;
+        width: 200px;
+        height: 200px;
+        border-radius: 50%;
+        border: 2px solid rgba(255,255,255,0.5);
+        background: rgba(0,0,0,0.5);
+        overflow: hidden;
+      }
+
       /* Start menu */
       #start-menu {
         position: absolute;
@@ -183,6 +195,14 @@
         display: none;
         z-index: 5;
       }
+
+      #lap-display {
+        font-size: 24px;
+      }
+
+      #position-display {
+        font-size: 24px;
+      }
     </style>
   </head>
   <body>
@@ -209,6 +229,8 @@
           </div>
         </div>
       </div>
+
+      <div id="minimap-container"></div>
 
       <div id="start-menu" class="menu-overlay">
         <h1>SUNNY CIRCUIT</h1>
