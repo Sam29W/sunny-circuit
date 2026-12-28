@@ -5,14 +5,20 @@ import { initInput, getInput } from './input.js'
 import { Car } from './car.js'
 import { CollisionSystem } from './collision.js'
 import { buildTrack } from './track.js'
+import { LapSystem } from './laps.js'
+import { AICar, createAICars } from './aiCar.js'
 
 export class Game {
   constructor() {
     this.car = null
+    this.aiCars = []
     this.trackInfo = null
     this.collisionSystem = null
+    this.lapSystem = null
     this.lastTime = 0
     this.running = false
+    this.gameState = 'start' // 'start', 'playing', 'finished', 'paused'
+    this.results = []
   }
 
   async init() {
@@ -30,6 +36,9 @@ export class Game {
       this.trackInfo.straightLength
     )
 
+    // Create lap system
+    this.lapSystem = new LapSystem(this.trackInfo.centerline)
+
     // Create player car at start of track
     const start = this.trackInfo.centerline[0]
     const next = this.trackInfo.centerline[1]
@@ -38,7 +47,7 @@ export class Game {
 
     const trackCenter = new THREE.Vector3(0, 0, 0)
     const toCenter = new THREE.Vector3().subVectors(trackCenter, start).normalize()
-    const startPos = start.clone().addScaledVector(toCenter, -6) // slightly inside
+    const startPos = start.clone().addScaledVector(toCenter, -6)
 
     this.car = new Car(0xff3333, 'Player')
     this.car.position.copy(startPos)
@@ -46,6 +55,19 @@ export class Game {
     this.car.mesh.position.copy(startPos)
     this.car.mesh.rotation.y = angle
     this.car.setCollisionSystem(this.collisionSystem)
+
+    // Create AI cars
+    this.aiCars = createAICars(3)
+    this.aiCars.forEach(ai => {
+      ai.setTrackInfo(this.trackInfo)
+      ai.setCollisionSystem(this.collisionSystem)
+      // Stagger AI starting positions
+      const offset = (ai.name === 'Racer B') ? -3 : (ai.name === 'Racer C') ? -6 : -9
+      const aiStartPos = start.clone().addScaledVector(toCenter, offset)
+      ai.position.copy(aiStartPos)
+      ai.mesh.position.copy(aiStartPos)
+      ai.mesh.rotation.y = angle
+    })
 
     // Position chase camera behind car
     this.updateCamera(0)
@@ -60,28 +82,78 @@ export class Game {
     this.running = true
   }
 
+  startRace() {
+    this.gameState = 'playing'
+    this.lapSystem.startRace()
+  }
+
+  pause() {
+    this.gameState = 'paused'
+  }
+
+  resume() {
+    this.gameState = 'playing'
+  }
+
   updateCamera(delta) {
     const carPos = this.car.position
     const forward = this.car.getForward()
 
-    // Ideal camera position: behind and above car
     const idealPos = carPos.clone()
       .addScaledVector(forward, config.camDist)
       .add(new THREE.Vector3(0, config.camHeight, 0))
 
-    // Smooth camera follow
     const lerpFactor = Math.min(1, delta * 8)
     camera.position.lerpVectors(camera.position, idealPos, lerpFactor)
 
-    // Look at car with slight offset
     const lookTarget = carPos.clone().add(new THREE.Vector3(0, 1, 0))
     camera.lookAt(lookTarget)
   }
 
   update(delta) {
+    if (this.gameState !== 'playing') return
+
     const input = getInput()
     this.car.update(input, delta)
+    this.lapSystem.update(this.car.position)
+
+    // Update AI cars
+    this.aiCars.forEach(ai => ai.update(delta, this.trackInfo, this.lapSystem))
+
     this.updateCamera(delta)
+
+    // Check if player finished
+    if (this.lapSystem.isFinished()) {
+      this.gameState = 'finished'
+      this.showResults()
+    }
+  }
+
+  showResults() {
+    const resultsList = document.getElementById('results-list')
+    resultsList.innerHTML = ''
+
+    const results = [
+      { name: 'Player', time: this.lapSystem.getTotalTime(), isPlayer: true, place: 1 },
+      { name: 'Racer B', time: this.lapSystem.getTotalTime() + 2.5, isPlayer: false, place: 2 },
+      { name: 'Racer C', time: this.lapSystem.getTotalTime() + 5.2, isPlayer: false, place: 3 },
+      { name: 'Racer D', time: this.lapSystem.getTotalTime() + 8.1, isPlayer: false, place: 4 }
+    ]
+
+    results.forEach((r) => {
+      const row = document.createElement('div')
+      row.className = 'results-row'
+      if (r.isPlayer) row.classList.add('player')
+      if (r.place === 1) row.classList.add('winner')
+      row.innerHTML = `
+        <span>#${r.place} ${r.name}</span>
+        <span>${r.time.toFixed(2)}s</span>
+      `
+      resultsList.appendChild(row)
+    })
+
+    document.getElementById('results-title').textContent =
+      results[0].isPlayer ? '🏆 VICTORY!' : 'RACE FINISHED'
   }
 
   start() {
