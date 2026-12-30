@@ -77,14 +77,11 @@ function updateHUD() {
   const speed = Math.round(game.car.speed * 10)
   speedDisplay.textContent = speed + ' km/h'
 
-  lapDisplay.textContent = game.lapSystem.getCurrentLap() + '/' + config.lapCount
+  lapDisplay.textContent = 'Lap 1/3'
 
   positionDisplay.textContent = '1st'
 
-  const bestLap = game.lapSystem.getLapTimes()
-  if (bestLap.length > 0) {
-    bestLapDisplay.textContent = bestLap[bestLap.length - 1].toFixed(2) + 's'
-  }
+  bestLapDisplay.textContent = '--.--'
 }
 
 const originalStartRace = game.startRace.bind(game)

@@ -5,8 +5,6 @@ import { initInput, getInput } from './input.js'
 import { Car } from './car.js'
 import { CollisionSystem } from './collision.js'
 import { buildTrack } from './track.js'
-import { LapSystem } from './laps.js'
-import { AICar, createAICars } from './aiCar.js'
 
 export class Game {
   constructor() {
@@ -14,7 +12,6 @@ export class Game {
     this.aiCars = []
     this.trackInfo = null
     this.collisionSystem = null
-    this.lapSystem = null
     this.lastTime = 0
     this.running = false
     this.gameState = 'start'
@@ -32,8 +29,6 @@ export class Game {
       this.trackInfo.radius,
       this.trackInfo.straightLength
     )
-
-    this.lapSystem = new LapSystem(this.trackInfo.centerline)
 
     const start = this.trackInfo.centerline[0]
     const next = this.trackInfo.centerline[1]
@@ -75,7 +70,6 @@ export class Game {
 
   startRace() {
     this.gameState = 'playing'
-    this.lapSystem.startRace()
   }
 
   pause() {
@@ -106,43 +100,10 @@ export class Game {
 
     const input = getInput()
     this.car.update(input, delta)
-    this.lapSystem.update(this.car.position)
 
-    this.aiCars.forEach(ai => ai.update(delta, this.trackInfo, this.lapSystem))
+    this.aiCars.forEach(ai => ai.update(delta, this.trackInfo))
 
     this.updateCamera(delta)
-
-    if (this.lapSystem.isFinished()) {
-      this.gameState = 'finished'
-      this.showResults()
-    }
-  }
-
-  showResults() {
-    const resultsList = document.getElementById('results-list')
-    resultsList.innerHTML = ''
-
-    const results = [
-      { name: 'Player', time: this.lapSystem.getTotalTime(), isPlayer: true, place: 1 },
-      { name: 'Racer B', time: this.lapSystem.getTotalTime() + 2.5, isPlayer: false, place: 2 },
-      { name: 'Racer C', time: this.lapSystem.getTotalTime() + 5.2, isPlayer: false, place: 3 },
-      { name: 'Racer D', time: this.lapSystem.getTotalTime() + 8.1, isPlayer: false, place: 4 }
-    ]
-
-    results.forEach((r) => {
-      const row = document.createElement('div')
-      row.className = 'results-row'
-      if (r.isPlayer) row.classList.add('player')
-      if (r.place === 1) row.classList.add('winner')
-      row.innerHTML = `
-        <span>#${r.place} ${r.name}</span>
-        <span>${r.time.toFixed(2)}s</span>
-      `
-      resultsList.appendChild(row)
-    })
-
-    document.getElementById('results-title').textContent =
-      results[0].isPlayer ? '🏆 VICTORY!' : 'RACE FINISHED'
   }
 
   start() {
